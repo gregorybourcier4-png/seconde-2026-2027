@@ -48,4 +48,67 @@ document.querySelectorAll('section[id$="-exo"] .question').forEach(q=>{
   hint.textContent='Tu peux maintenant comparer ta réponse au corrigé.';
  });
 });
+
+(() => {
+ const fieldSelector = 'textarea, select, input[type="text"], input[type="number"], input[type="checkbox"], input[type="radio"]';
+ const storagePrefix = 'seconde-2026-2027:reponses:v1:';
+
+ document.querySelectorAll('section[id]').forEach(section => {
+  const fields = [...section.querySelectorAll(fieldSelector)];
+  if (!fields.length) return;
+
+  const notice = document.createElement('p');
+  notice.className = 'muted';
+  const status = document.createElement('strong');
+  status.setAttribute('role', 'status');
+  status.textContent = 'Sauvegarde automatique';
+  const description = document.createTextNode(' · Reprends tes réponses sur cet appareil avec le même navigateur.');
+  notice.append(status, description);
+  const heading = section.querySelector('.section-actions, .hero, h2');
+  if (heading) heading.after(notice);
+  else section.prepend(notice);
+
+  const keys = new Map(fields.map((field, index) => {
+   const suffix = field.type === 'radio' && field.name ? 'radio:' + field.name : 'champ:' + index;
+   return [field, storagePrefix + section.id + ':' + suffix];
+  }));
+  const restored = [];
+  const showError = () => {
+   status.textContent = 'Sauvegarde indisponible';
+   description.textContent = ' · Le navigateur ne permet pas de conserver tes réponses ici.';
+  };
+
+  try {
+   fields.forEach(field => {
+    const saved = localStorage.getItem(keys.get(field));
+    if (saved === null) return;
+    if (field.type === 'radio') field.checked = field.value === saved;
+    else if (field.type === 'checkbox') field.checked = saved === 'true';
+    else field.value = saved;
+    restored.push(field);
+   });
+  } catch {
+   showError();
+  }
+
+  // Refresh the existing correction controls for restored answers.
+  restored.forEach(field => field.dispatchEvent(new Event('input')));
+
+  const save = ({ target: field }) => {
+   const key = keys.get(field);
+   if (!key || (field.type === 'radio' && !field.checked)) return;
+
+   try {
+    const value = field.type === 'checkbox' ? String(field.checked) : field.value;
+    localStorage.setItem(key, value);
+    status.textContent = 'Réponses sauvegardées';
+    description.textContent = ' · Reprends tes réponses sur cet appareil avec le même navigateur.';
+   } catch {
+    showError();
+   }
+  };
+  section.addEventListener('input', save);
+  section.addEventListener('change', save);
+ });
+})();
 </script></body></html>
